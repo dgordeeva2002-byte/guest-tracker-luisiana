@@ -16,7 +16,7 @@
 button,input,textarea,select{font:inherit}button{cursor:pointer}
 .app{max-width:760px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px 20px}
 .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}.brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:14px;background:#e5eee5;display:grid;place-items:center;color:var(--accent);font-size:21px}.brand h1{font-size:21px;letter-spacing:-.6px;margin:0;font-weight:750}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}.date{font-size:12px;color:var(--muted);text-align:right}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:19px}.stat{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:14px 15px;box-shadow:var(--shadow)}.stat strong{font-size:25px;letter-spacing:-.7px;display:block}.stat span{font-size:12px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:19px}.stat{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:14px 15px;box-shadow:var(--shadow)}.stat.tappable{cursor:pointer}.stat.on{background:#fff0ee;border-color:#e5383b;box-shadow:0 0 0 1px #e5383b}.stat strong{font-size:25px;letter-spacing:-.7px;display:block}.stat span{font-size:12px;color:var(--muted)}
 .actions{display:flex;gap:9px;margin-bottom:14px}.primary{border:0;border-radius:13px;background:var(--accent);color:white;font-weight:650;padding:13px 16px;flex:1}.secondary{border:1px solid var(--line);background:white;border-radius:13px;padding:12px 13px;color:var(--ink)}
 .tabs{display:flex;gap:5px;background:#eeeee8;border-radius:13px;padding:4px;margin-bottom:14px}.tab{flex:1;border:0;border-radius:10px;padding:10px 7px;background:transparent;color:var(--muted);font-size:13px;font-weight:650}.tab.active{background:white;color:var(--ink);box-shadow:0 1px 4px #0000000c}
 .searchrow{display:flex;gap:8px;margin-bottom:10px}.search{flex:1;min-width:0;border:1px solid var(--line);background:white;border-radius:12px;padding:12px 13px;outline:none}.filter{border:1px solid var(--line);background:white;border-radius:12px;padding:0 10px;color:var(--muted);max-width:45%}
@@ -33,9 +33,9 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}
   </header>
   <section class="stats">
     <div class="stat"><strong id="totalCount">0</strong><span>Active guests</span></div>
-    <div class="stat"><strong id="tomorrowCount">0</strong><span>Checking out tomorrow</span></div>
+    <div class="stat tappable" id="tomorrowStat" role="button" tabindex="0"><strong id="tomorrowCount">0</strong><span>Checking out tomorrow ▸</span></div>
     <div class="stat"><strong id="talkedCount">0</strong><span>Talked to today</span></div>
-    <div class="stat"><strong id="remainingCount">0</strong><span>Not contacted today</span></div>
+    <div class="stat tappable" id="remainingStat" role="button" tabindex="0"><strong id="remainingCount">0</strong><span>Not contacted today ▸</span></div>
   </section>
   <div class="actions"><button class="primary" id="addBtn">＋ Add guest</button><button class="secondary" id="backupBtn">↥ Backup</button><button class="secondary" id="restoreBtn">↧ Restore</button></div>
   <nav class="tabs"><button class="tab active" data-tab="active">Active guests</button><button class="tab" data-tab="archive">Archive</button></nav>
@@ -65,7 +65,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}
 <div class="toast" id="toast"></div>
 <script>
 const DB_NAME='guest-tracker-lu', STORE='guests';
-let db, currentTab='active', guests=[];
+let db, currentTab='active', guests=[], onlyTomorrow=false, onlyNotContacted=false;
 const $=id=>document.getElementById(id);
 const countries=['Argentina','Australia','Austria','Bahrain','Bangladesh','Belgium','Brazil','Bulgaria','Cambodia','Canada','China','Croatia','Cyprus','Czech Republic','Denmark','Egypt','Estonia','Finland','France','Germany','Greece','Hong Kong','Hungary','Iceland','India','Indonesia','Iran','Iraq','Ireland','Israel','Italy','Japan','Jordan','Kazakhstan','Kuwait','Latvia','Lebanon','Lithuania','Luxembourg','Malaysia','Maldives','Mexico','Monaco','Mongolia','Nepal','Netherlands','New Zealand','Norway','Oman','Pakistan','Philippines','Poland','Portugal','Qatar','Romania','Russia','Saudi Arabia','Serbia','Singapore','Slovakia','Slovenia','South Africa','South Korea','Spain','Sri Lanka','Sweden','Switzerland','Taiwan','Thailand','Turkey','Ukraine','United Arab Emirates','United Kingdom','United States','Vietnam'];
 const FLAGS=['🇩🇪','🇨🇭','🇦🇹'];
@@ -85,7 +85,7 @@ $('gtype').addEventListener('change',syncDomNote);$('checkout').addEventListener
 function yesterday(){const d=new Date();d.setDate(d.getDate()-1);return localDate(d)}
 function overdue(g){if(isTalked(g))return false;const base=g.lastContactDate||g.checkin||g.createdAt;return !!base&&dateDiff(base)<=-3}
 function lastTalk(g){const d=g.lastContactDate;if(!d)return overdue(g)?'<div class="talkedago">No talk yet</div>':'';if(d===localDate())return '';const diff=dateDiff(d);const t=diff===-1?'yesterday':d.slice(8,10)+'.'+d.slice(5,7);return '<div class="talkedago">Talked '+t+'</div>'}
-function hl(s='',caps=false){const KW=['rep','hm','bd','vip','anni','anniversary'];return esc(s).replace(/(SP UPG latest \d{2}\.\d{2})|(^|[^A-Za-z0-9])([A-Za-z]+)(?![A-Za-z0-9])/g,(all,upg,pre,w)=>{if(upg)return '<b>'+upg+'</b>';if(KW.includes(w.toLowerCase()))return pre+'<span class="hl">'+w+'</span>';if(caps&&w.length>2&&w===w.toUpperCase())return pre+'<span class="hlc">'+w+'</span>';return all})}
+function hl(s='',caps=false){const KW=['rep','hm','bd','vip','ai','anni','anniversary'];return esc(s).replace(/(SP UPG latest \d{2}\.\d{2})|(^|[^A-Za-z0-9])([A-Za-z]+)(?![A-Za-z0-9])/g,(all,upg,pre,w)=>{if(upg)return '<b>'+upg+'</b>';if(KW.includes(w.toLowerCase()))return pre+'<span class="hl">'+w+'</span>';if(caps&&w.length>2&&w===w.toUpperCase())return pre+'<span class="hlc">'+w+'</span>';return all})}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function arrivalLabel(g){const d=dateDiff(g.checkin),dm=g.checkin.slice(8,10)+'.'+g.checkin.slice(5,7);if(d>0)return 'Arrives '+dm;if(d===0)return isTalked(g)?'Arrived today':'Arrive today';if(d===-1)return 'Arrived yesterday';return 'Arrived '+dm}
 function shortDate(s){return new Date(s+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})}
@@ -97,6 +97,8 @@ function render(){
  $('totalCount').textContent=activeGuests.length;$('tomorrowCount').textContent=activeGuests.filter(g=>dateDiff(g.checkout)===1).length;$('talkedCount').textContent=talked;$('remainingCount').textContent=activeGuests.length-talked;
  const q=$('search').value.trim().toLowerCase(),nat=$('nationalityFilter').value;
  let list=guests.filter(g=>currentTab==='archive'?!active(g):active(g));
+ $('tomorrowStat').classList.toggle('on',onlyTomorrow);$('remainingStat').classList.toggle('on',onlyNotContacted);
+ if(currentTab==='active'){if(onlyTomorrow)list=list.filter(g=>dateDiff(g.checkout)===1);if(onlyNotContacted)list=list.filter(g=>!isTalked(g))}
  list=list.filter(g=>(!q||(g.name+' '+g.room).toLowerCase().includes(q))&&(!nat||g.nationality===nat));
  list.sort((a,b)=>{const ra=(a.room||'').trim(),rb=(b.room||'').trim();if(!ra&&rb)return 1;if(ra&&!rb)return -1;return ra.localeCompare(rb,undefined,{numeric:true})||a.name.localeCompare(b.name)});
  $('guestList').innerHTML=list.length?list.map(g=>{let [cls,label]=status(g);return `<article class="guest ${currentTab==='active'?cls:''}${currentTab==='active'&&overdue(g)?' overdue':''}"><div class="guest-head"><div><div class="guest-name">${g.room?esc(g.room):'—'}</div><div class="guest-sub"><span class="gname">${hl(g.name)}</span> · ${esc(g.nationality||'Nationality not set')}</div>${g.checkin?'<div class="guest-sub">'+arrivalLabel(g)+'</div>':''}</div><span class="pill ${cls}">${currentTab==='archive'?'Checked out':label}</span></div>${g.notes?`<div class="notes">${hl(g.notes,true)}</div>`:''}<div class="guest-foot">${currentTab==='active'?`<div><label class="check"><input type="checkbox" data-contact="${esc(g.id)}" ${isTalked(g)?'checked':''}> Talked today</label>${lastTalk(g)}</div>`:'<span class="guest-sub">Check-out: '+dateLabel(g.checkout)+'</span>'}<div class="guest-buttons"><button class="mini" data-edit="${esc(g.id)}">Edit</button>${currentTab==='archive'?`<button class="mini" data-restore="${esc(g.id)}">Restore</button>`:''}</div></div></article>`}).join(''):`<div class="empty"><strong>${currentTab==='archive'?'No archived guests yet':'Your guest list is empty'}</strong>${currentTab==='archive'?'Guests appear here after check-out and are deleted automatically after 3 days.':'Tap “Add guest” to create your first guest card.'}</div>`;
@@ -117,6 +119,8 @@ await save({...old,...extra,id,name:$('name').value.trim(),nationality:$('nation
 $('deleteBtn').onclick=async()=>{let id=$('guestId').value;if(id&&confirm('Delete this guest permanently?')){await remove(id);closeModal();await refresh();toast('Guest deleted')}};
 $('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});
 $('search').oninput=render;$('nationalityFilter').onchange=render;
+function toggleFilter(which){if(which==='t')onlyTomorrow=!onlyTomorrow;else onlyNotContacted=!onlyNotContacted;if((onlyTomorrow||onlyNotContacted)&&currentTab!=='active'){currentTab='active';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab==='active'))}render()}
+$('tomorrowStat').onclick=()=>toggleFilter('t');$('remainingStat').onclick=()=>toggleFilter('r');
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{currentTab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));render()});
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2100)}
 $('backupBtn').onclick=()=>{let blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),guests},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='guest-tracker-backup-'+localDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
